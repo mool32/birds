@@ -1,5 +1,5 @@
 /* ── Введение в язык птиц — корпус ──────────────────────────────
-   cat — категория для проверки уха; cue — признак формы,
+   cat — категория для угадаек; cue — признак формы,
    по которому это можно узнать, не зная вида. Записи с iNaturalist
    сделаны в Израиле телефоном; функция взята из описания записавшего
    и типового репертуара, не из опыта.
@@ -31,7 +31,7 @@ export const B = {
     by:"Olivier Grimm · XC560861 · CC BY-SA 4.0" },
   "c1-wren-song": { file:'audio/c1-wren-song.mp3', fmin:1500, fmax:9500,
     sp:"Troglodytes troglodytes · крапивник", title:"песня",
-    gloss:"громче всех в лесу при весе десять граммов. Нажмите ×4", cat:'song', cue:"длинно, с трелями",
+    gloss:"громче всех в лесу при весе десять граммов. Нажмите ×3", cat:'song', cue:"длинно, с трелями",
     by:"British Library Sound Archive · W1CDR0001461 · CC BY-SA 4.0" },
   "c1-blackcap-song": { file:'audio/c1-blackcap-song.mp3', fmin:1000, fmax:8000,
     sp:"Sylvia atricapilla · черноголовая славка", title:"песня",
@@ -148,11 +148,11 @@ export const B = {
     gloss:"Гиватаим. Из куста", cat:'mob', cue:"сухо, быстро, широко",
     by:"Itay Berger · iNaturalist 261992240 · CC BY NC" },
   "c4-crow-threat": { file:'audio/c4-crow-threat.mp3', fmin:300, fmax:7000,
-    sp:"Corvus cornix · серая ворона", title:"угроза",
+    sp:"Corvus corone · чёрная ворона", title:"угроза",
     gloss:"низкие хриплые блоки с густой штриховкой — «я большой»", cat:'threat', cue:"низко, хрипло, широко",
     by:"Marie-Lan Taÿ Pamart · XC511133 · CC BY-SA 4.0" },
   "c4-crow-cluck": { file:'audio/c4-crow-cluck.mp3', fmin:300, fmax:7000,
-    sp:"Corvus cornix · серая ворона", title:"самка на своей территории",
+    sp:"Corvus corone · чёрная ворона", title:"самка на своей территории",
     gloss:"короткие низкие «клк»", cat:'threat', cue:"низко, коротко, грубо",
     by:"Marie-Lan Taÿ Pamart · XC500631 · CC BY-SA 4.0" },
   "c4-gull-aggr": { file:'audio/c4-gull-aggr.mp3', fmin:300, fmax:8000,
@@ -192,7 +192,7 @@ export const B = {
     gloss:"подкинут чужим родителям — и они кормят, потому что код общий", cat:'fear', cue:"высоко, монотонно — универсально",
     by:"JMK · Commons · CC BY-SA 4.0" },
   "c5-crows-cat": { file:'audio/c5-crows-cat.mp3', fmin:300, fmax:7000,
-    sp:"Corvus cornix · серая ворона", title:"тридцать ворон на кошку",
+    sp:"Corvus corone · чёрная ворона", title:"тридцать ворон на кошку",
     gloss:"парк, три метра до птиц", cat:'mob', cue:"низко, хрипло, все сразу",
     by:"XC463677 · CC BY-SA 4.0" },
   "c5-tits-jay": { file:'audio/c5-tits-jay.mp3', fmin:1000, fmax:9000,
@@ -266,8 +266,8 @@ export const B = {
     gloss:"США. Два вида, одна задача", cat:'mob', cue:"резко, повторяется, несколько голосов",
     by:"thesoulflowers · iNaturalist 363250897 · CC BY NC" },
   "c4-crow-beg": { file:'audio/c4-crow-beg.mp3', fmin:300, fmax:8000,
-    sp:"Corvus cornix · серая ворона", title:"слёток просит",
-    gloss:"та же ворона, что грозит выше, — только выросшая в этом году", cat:'fear', cue:"выше и плаксивее, чем угроза",
+    sp:"Corvus corone · чёрная ворона", title:"слёток просит",
+    gloss:"тот же вид, что грозит выше, только молодая птица этого года", cat:'fear', cue:"выше и плаксивее, чем угроза",
     by:"Marie-Lan Taÿ Pamart · XC512537 · CC BY-SA 4.0" },
   "c4-magpie-threat": { file:'audio/c4-magpie-threat.mp3', fmin:300, fmax:8000,
     sp:"Pica pica · сорока", title:"угроза",
@@ -277,8 +277,13 @@ export const B = {
     sp:"Pica pica · сорока", title:"слёток просит",
     gloss:"тот же вид — высокая плотная трескотня", cat:'fear', cue:"высоко, плотно, без пауз",
     by:"Spyros Papanastasiou · Commons · CC0" },
+  /* только для угадаек: на странице с подписью не показываются */
+  "q-blackbird-song": { file:'audio/yard-blackbird-song.mp3', fmin:600, fmax:6000,
+    sp:"Turdus merula · чёрный дрозд", title:"песня",
+    gloss:"другой дрозд, другая запись", cat:'song', cue:"долго, мелодично, фразы разные",
+    by:"Adrienne Eaton · XC123548 · CC BY-SA 3.0" },
 };
-for (const s of Object.values(B)) { s.nfft = s.nfft || 512; s.hop = s.hop || 64; s.grade = 'C'; }
+for (const s of Object.values(B)) { s.nfft = s.nfft || 512; s.hop = s.hop || 64; }
 
 export const CATS = {
   song:    { label:'песня',            cue:'долго, мелодично, строфы повторяются' },

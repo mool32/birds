@@ -1,5 +1,4 @@
 import { analyse, render } from './spectro.js';
-import { SIGNALS, GRADES, CODAS, PREDATORS, YARD, YARD_CATS } from './data.js';
 
 /* ── звук ────────────────────────────────────────────────────── */
 let AC = null;
@@ -14,46 +13,117 @@ async function load(url) {
   return cache.get(url);
 }
 let playing = null;                       // единовременно звучит одно
-function stopAll() { if (playing) { playing.stop(); playing = null; } }
+function stopAll() {
+  if (!playing) return;
+  const p = playing; playing = null;
+  p.stop(); p.finish();
+}
 
-/* ── карточка сигнала ────────────────────────────────────────── */
-export function signalCard(key, opts = {}) {
-  const s = typeof key === 'string' ? (SIGNALS[key] || YARD[key]) : key;
-  const g = GRADES[s.grade];
+const esc = s => String(s ?? '').replace(/[&<>"]/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+/* ── тема ────────────────────────────────────────────────────────
+   Карточки помнят себя; при смене темы видимые перерисовываются
+   сразу, остальные — когда доедут до экрана. */
+const cards = new Set();
+function syncMeta() {
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+}
+export function setTheme(t, save) {
+  document.documentElement.dataset.theme = t;
+  if (save) try { localStorage.setItem('theme', t); } catch (e) {}
+  syncMeta();
+  for (const c of cards) c.themed();
+}
+export function themeToggle(btn) {
+  const saved = () => { try { return localStorage.getItem('theme'); } catch (e) { return null; } };
+  const label = () => btn.setAttribute('aria-label',
+    document.documentElement.dataset.theme === 'light' ? 'Тёмная тема' : 'Светлая тема');
+  btn.onclick = () => {
+    setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+    label();
+  };
+  const mq = matchMedia('(prefers-color-scheme: light)');
+  const follow = e => { if (!saved()) { setTheme(e.matches ? 'light' : 'dark', false); label(); } };
+  if (mq.addEventListener) mq.addEventListener('change', follow); else mq.addListener?.(follow);
+  syncMeta(); label();
+}
+
+/* ── подпись: кто записал, откуда, лицензия — ссылками ─────────── */
+const LIC = {
+  'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
+  'CC BY-SA 3.0': 'https://creativecommons.org/licenses/by-sa/3.0/',
+  'CC BY-NC-SA 4.0': 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  'CC BY NC': 'https://creativecommons.org/licenses/by-nc/4.0/',
+  'CC BY-NC': 'https://creativecommons.org/licenses/by-nc/4.0/',
+  'CC0': 'https://creativecommons.org/publicdomain/zero/1.0/',
+};
+const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${esc(text)}</a>`;
+function credit(by) {
+  return String(by || '').split(' · ').map(t => {
+    let m;
+    if ((m = t.match(/^XC(\d+)$/))) return ext(`https://xeno-canto.org/${m[1]}`, t);
+    if ((m = t.match(/^iNaturalist (\d+)$/))) return ext(`https://www.inaturalist.org/observations/${m[1]}`, t);
+    if (LIC[t]) return ext(LIC[t], t);
+    return esc(t);
+  }).join(' · ');
+}
+/* «Turdus merula · чёрный дрозд» → «чёрный дрозд  Turdus merula» */
+function nameOf(sp) {
+  const m = String(sp || '').match(/^([A-Z][a-z]+ [a-z]+) · (.+)$/);
+  return m ? `${esc(m[2])}<i>${esc(m[1])}</i>` : esc(sp);
+}
+
+/* ── карточка сигнала ────────────────────────────────────────────
+   Спектрограмма — сама кнопка: нажали — звучит, нажали ещё — тишина.
+   Под ней подпись, «×3» и ссылки на запись.
+   opts: compact, tall, eager, hint, masked (подпись скрыта до reveal()) */
+export function signalCard(s, opts = {}) {
   const marks = s.marks || [];
   const groups = s.groups || [];
 
-  const el = document.createElement('div');
-  el.className = 'sig' + (opts.compact ? ' compact' : '');
+  const el = document.createElement('figure');
+  el.className = 'sig' + (opts.compact ? ' compact' : '') + (opts.masked ? ' masked' : '');
   el.innerHTML = `
-    <div class="sig-top">
-      <span class="picks">
-        <button class="play"><i></i><span>слушать</span></button>
-        ${groups.map(gr =>
-          `<button class="pick" data-g="${gr.id}">${gr.label}<i>${gr.gloss}</i></button>`
-        ).join('')}
-        <button class="pick slow" title="Замедлить втрое. Высота тоже упадёт — зато слышно устройство каждой ноты">×3<span class="slow-word"> медленнее</span></button>
-      </span>
-      <span class="grade" data-g="${s.grade}" title="${g.hint}">
-        <span class="dots">${[1,2,3,4].map(i =>
-          `<b class="${i <= g.n ? 'f' : ''}">·</b>`).join('')}</span>
-        ${s.grade}
-      </span>
-    </div>
     <div class="sig-body">
-      <canvas class="spectro${opts.tall ? ' tall' : ''}"></canvas>
+      <canvas class="spectro${opts.tall ? ' tall' : ''}" tabindex="0" role="button"
+        aria-label="Послушать"></canvas>
       <div class="marks"></div>
     </div>
-    <div class="sig-foot">
-      <span>${s.species || s.sp || ''}<br><span style="color:var(--faint)">${s.gloss}</span></span>
-      <span style="text-align:right">${s.by}</span>
-    </div>`;
+    <figcaption class="sig-cap">
+      <div class="sig-line">
+        <span class="sig-name"></span>
+        <span class="sig-ctl">${groups.map(g =>
+          `<button class="pick" data-g="${g.id}"${g.gloss ? ` title="${esc(g.gloss)}"` : ''}>${esc(g.label)}</button>`
+        ).join('')}<button class="slow" aria-pressed="false"
+          title="Втрое медленнее. Высота тоже падает втрое, зато слышно каждую ноту">×3</button></span>
+      </div>
+      ${opts.hint ? '<div class="sig-hint">нажмите на картинку, чтобы послушать</div>' : ''}
+      <div class="sig-gloss"></div>
+      <div class="sig-by"></div>
+    </figcaption>`;
 
   const cv    = el.querySelector('canvas');
-  const btn   = el.querySelector('.play');
-  const lab   = btn.querySelector('span');
   const layer = el.querySelector('.marks');
+  const slow  = el.querySelector('.slow');
   let draw = null, spec = null, src = null, raf = 0, dur = 0;
+
+  function caption() {
+    el.querySelector('.sig-name').innerHTML = nameOf(s.sp || s.species);
+    const g = el.querySelector('.sig-gloss'), b = el.querySelector('.sig-by');
+    g.textContent = s.gloss || ''; g.hidden = !s.gloss;
+    b.innerHTML = credit(s.by);    b.hidden = !s.by;
+  }
+  if (!opts.masked) caption();
+  el.reveal = () => { el.classList.remove('masked'); caption(); };
 
   function repaint() {
     if (!spec) return;
@@ -85,7 +155,7 @@ export function signalCard(key, opts = {}) {
 
   /* Ленивая загрузка: на странице десятки карточек, декодировать всё
      разом при открытии нельзя. Стартуем, когда карточка подходит к
-     экрану — или сразу по нажатию «слушать». */
+     экрану — или сразу по нажатию. */
   let readyP = null;
   function start() {
     if (readyP) return readyP;
@@ -97,8 +167,7 @@ export function signalCard(key, opts = {}) {
       return buf;
     })().catch(() => {
       el.querySelector('.sig-body').innerHTML =
-        `<div style="padding:34px 16px;font-family:var(--mono);font-size:12px;
-          color:var(--dim)">звук не загрузился — ${s.file}</div>`;
+        `<div class="sig-err">звук не загрузился — ${esc(s.file)}</div>`;
     });
     return readyP;
   }
@@ -107,6 +176,20 @@ export function signalCard(key, opts = {}) {
   }, { rootMargin: '700px 0px' });
   io.observe(el);
   if (opts.eager) start();
+
+  /* смена темы: видимую перерисовать сейчас, остальные — позже */
+  let visible = false, dirty = false;
+  const seen = new IntersectionObserver(es => {
+    visible = es[es.length - 1].isIntersecting;
+    if (visible && dirty) { dirty = false; repaint(); }
+  }, { rootMargin: '300px 0px' });
+  seen.observe(el);
+  const me = { themed() {
+    if (!el.isConnected) { cards.delete(me); seen.disconnect(); return; }
+    if (!spec) return;
+    if (visible) repaint(); else dirty = true;
+  } };
+  cards.add(me);
 
   /* segs = null → весь файл; иначе список кусков, встык, с паузой между ними */
   async function play(segs, tag, rate = 1) {
@@ -128,19 +211,22 @@ export function signalCard(key, opts = {}) {
     }
     const last = timeline[timeline.length - 1];
     src = timeline;
-    playing = { stop() {
+    playing = { owner: el, finish, stop() {
       timeline.forEach(t => { try { t.node.stop(); } catch (e) {} });
     } };
 
-    btn.classList.toggle('on', !segs && rate === 1);
-    if (rate !== 1) el.querySelector('.pick.slow').classList.add('on');
-    if (tag) el.querySelector(`.pick[data-g="${tag}"]`).classList.add('on');
-    lab.textContent = segs ? 'слушать' : 'звучит';
+    el.classList.add('playing');
+    document.documentElement.classList.add('heard');
+    if (rate !== 1) { slow.classList.add('on'); slow.setAttribute('aria-pressed', 'true'); }
+    if (tag) {
+      el.querySelector(`.pick[data-g="${tag}"]`)?.classList.add('on');
+      layer.querySelectorAll('.mk').forEach(n => n.classList.toggle('dim', n.dataset.g !== tag));
+    }
     layer.classList.toggle('focus', !!tag);
 
     const tick = () => {
       const now = ac().currentTime;
-      if (now >= last.to + 0.05) { finish(); return; }
+      if (now >= last.to + 0.05) { if (playing?.owner === el) playing = null; finish(); return; }
       const cur = timeline.find(t => now >= t.from && now < t.to);
       if (cur && draw) draw((cur.seg.t0 + (now - cur.from) * cur.rate) / buf.duration);
       layer.querySelectorAll('.mk').forEach(n => {
@@ -154,30 +240,28 @@ export function signalCard(key, opts = {}) {
 
   function finish() {
     cancelAnimationFrame(raf);
-    btn.classList.remove('on'); lab.textContent = 'слушать';
-    el.querySelectorAll('.pick').forEach(b => b.classList.remove('on'));
+    el.classList.remove('playing');
+    el.querySelectorAll('.sig-ctl button').forEach(b => b.classList.remove('on'));
+    slow.setAttribute('aria-pressed', 'false');
     layer.classList.remove('focus');
     layer.querySelectorAll('.mk').forEach(n => n.classList.remove('on', 'dim'));
     if (draw) draw(0);
-    playing = null; src = null;
+    src = null;
   }
 
-  btn.onclick = () => (src ? (stopAll(), finish()) : play(null));
-  cv.onclick  = btn.onclick;
-  el.querySelector('.pick.slow').onclick = function () {
-    if (this.classList.contains('on')) { stopAll(); finish(); return; }
-    play(null, null, 1 / 3);
+  const toggle = () => (src ? stopAll() : play(null));
+  cv.onclick = toggle;
+  cv.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
   };
+  slow.onclick = () => (slow.classList.contains('on') ? stopAll() : play(null, null, 1 / 3));
 
-  el.querySelectorAll('.pick:not(.slow)').forEach(b => {
+  el.querySelectorAll('.pick').forEach(b => {
     b.onclick = () => {
-      if (b.classList.contains('on')) { stopAll(); finish(); return; }
+      if (b.classList.contains('on')) { stopAll(); return; }
       const id = b.dataset.g;
       const segs = marks.filter(m => m.g === id).map(m => ({ t0:m.t0, t1:m.t1 }));
-      if (!segs.length) return;
-      layer.querySelectorAll('.mk').forEach(n =>
-        n.classList.toggle('dim', n.dataset.g !== id));
-      play(segs, id);
+      if (segs.length) play(segs, id);
     };
   });
 
@@ -204,177 +288,73 @@ export function quiz(el) {
   });
 }
 
-/* ── ритм щелчков кашалота ───────────────────────────────────── */
-export function codaTracks(host) {
-  const span = 1300;                       // мс на всю дорожку
-  host.innerHTML = CODAS.map(c => {
-    let t = 0;
-    const marks = [0, ...c.ici].map(d => (t += d));
-    return `<div class="coda-row">
-      <span class="coda-lab">${c.name}</span>
-      <span class="coda-track">${marks.map((m, j) =>
-        `<b class="${j === 0 ? 'hi' : ''}" style="left:${m / span * 100}%"></b>`
-      ).join('')}</span>
-      <span class="coda-lab" style="width:152px;text-align:right">${
-        c.ici.join(' · ')} мс</span>
-    </div>`;
-  }).join('');
-}
-
-/* ── таблица Темплтона ───────────────────────────────────────── */
-export function predatorTable(host) {
-  host.innerHTML = `<table>
-    <tr><th>хищник</th><th>масса</th><th>нот D</th><th>опасность</th></tr>
-    ${PREDATORS.map(p => `<tr>
-      <td>${p.sp}<br><span style="color:var(--faint)">${p.lat}</span></td>
-      <td class="n">${p.g} г</td>
-      <td class="n" style="color:var(--accent)">${p.d}</td>
-      <td>${p.risk}</td></tr>`).join('')}
-  </table>`;
-}
-
-/* ── поле «опись» ────────────────────────────────────────────── */
-export function field(host, total = 900, lit = 40) {
-  const idx = new Set();
-  // равномерно, но не по решётке — иначе читается как узор
-  while (idx.size < lit) idx.add(Math.floor(Math.random() * total));
-  host.innerHTML = Array.from({length: total}, (_, i) =>
-    `<i class="${idx.has(i) ? 'lit' : ''}"></i>`).join('');
-}
-
-/* ── тренажёр «Что это было?» ────────────────────────────────
-   Шесть раундов, по одному на категорию, порядок случайный.
-   Карточка показывается без подписи; после ответа — кто это
-   и по какому признаку формы это можно было узнать.
-   ──────────────────────────────────────────────────────────── */
-export function yardQuiz(host) {
-  const pool = Object.entries(YARD).filter(([, s]) => s.cat)
-    .map(([k, s]) => ({ ...s, key: k }));
-  pool.push({ ...SIGNALS.seet, key: 'seet', cat: 'freeze',
-              cue: 'тонко, высоко, чисто — самый трудный для пеленга звук' });
-  const cats = Object.keys(YARD_CATS).sort(() => Math.random() - 0.5);
-  const rounds = cats.map(c => {
-    const opts = pool.filter(s => s.cat === c);
-    return opts[Math.floor(Math.random() * opts.length)];
-  });
-  let i = 0, score = 0;
-
-  host.innerHTML = `
-    <div class="quiz-head">
-      <span class="tag">раунд <b class="mono" data-q="n">1</b> из ${rounds.length}</span>
-      <span class="tag">верно <b class="mono" data-q="score">0</b></span>
-    </div>
-    <div data-q="card"></div>
-    <p class="hint">Послушайте и решите, что это за сигнал. Вид угадывать не нужно —
-    только задачу звука.</p>
-    <div class="opts" data-q="opts"></div>
-    <div class="reveal" data-q="reveal"></div>`;
-  const cardHost = host.querySelector('[data-q=card]');
-  const optsHost = host.querySelector('[data-q=opts]');
-  const reveal   = host.querySelector('[data-q=reveal]');
-
-  function round() {
-    const s = rounds[i];
-    host.querySelector('[data-q=n]').textContent = i + 1;
-    cardHost.innerHTML = '';
-    // без подписи, без разметки, без класса — только звук и картинка
-    cardHost.appendChild(signalCard(
-      { ...s, species: '· · ·', title: '', gloss: '', by: '', marks: [], groups: [] },
-      { compact: true }));
-    reveal.classList.remove('show'); reveal.innerHTML = '';
-    optsHost.innerHTML = Object.entries(YARD_CATS).map(([id, c]) =>
-      `<button class="opt" data-v="${id}">${c.label}</button>`).join('');
-    optsHost.querySelectorAll('button').forEach(b => b.onclick = () => answer(b, s));
-  }
-
-  function answer(btn, s) {
-    const ok = btn.dataset.v === s.cat;
-    if (ok) score++;
-    host.querySelector('[data-q=score]').textContent = score;
-    optsHost.querySelectorAll('button').forEach(o => {
-      o.disabled = true;
-      if (o.dataset.v === s.cat) o.classList.add('right');
-      else if (o === btn)        o.classList.add('wrong');
-    });
-    stopAll();
-    const last = i === rounds.length - 1;
-    reveal.innerHTML = `
-      <p><b>${YARD_CATS[s.cat].label}.</b> ${s.species} — ${s.title}.</p>
-      <p class="muted" style="font-size:13.5px">Признак формы: <em>${s.cue || YARD_CATS[s.cat].cue}</em>.</p>
-      <div class="opts"><button class="opt" data-q="next">${
-        last ? `итог: ${score} из ${rounds.length} — ещё раз` : 'дальше'}</button></div>`;
-    reveal.classList.add('show');
-    reveal.querySelector('[data-q=next]').onclick = () => {
-      if (last) { i = 0; score = 0; rounds.sort(() => Math.random() - 0.5);
-                  host.querySelector('[data-q=score]').textContent = 0; }
-      else i++;
-      round();
-    };
-  }
-  round();
-}
-
-/* ── проверка уха ──────────────────────────────────────────────
-   earQuiz(host, { pool, answers, rounds, map })
-   pool    — сигналы с полем cat;  answers — какие категории предлагать;
-   map     — необязательная функция cat → категория ответа
+/* ── угадайка ──────────────────────────────────────────────────
+   earQuiz(host, { items | pool, answers, cats, rounds, map })
+   items   — свои записи, по раунду на каждую (порядок перемешивается);
+   pool    — иначе берём случайные из пула, по кругу по вариантам ответа;
+   map     — необязательная функция cat → вариант ответа
              (глава 1: всё, что не песня, — крик).
-   Раунды идут по категориям по кругу, чтобы каждая встретилась.
+   Карточка без подписи; после ответа подпись открывается,
+   а ниже — признак, по которому это можно было узнать.
    ──────────────────────────────────────────────────────────── */
-export function earQuiz(host, { pool, answers, cats, rounds = 4, map = c => c }) {
-  const items = pool.filter(s => s.cat).map(s => ({ ...s, ans: map(s.cat) }))
+export function earQuiz(host, { items, pool, answers, cats, rounds = 4, map = c => c }) {
+  let order;
+  if (items) {
+    order = items.map(s => ({ ...s, ans: map(s.cat) }));
+  } else {
+    const all = pool.filter(s => s.cat).map(s => ({ ...s, ans: map(s.cat) }))
                     .filter(s => answers.includes(s.ans));
-  const order = [];
-  const byAns = Object.fromEntries(answers.map(a => [a, items.filter(s => s.ans === a)]));
-  for (let i = 0; i < rounds; i++) {
-    const a = answers[i % answers.length];
-    const opts = byAns[a]; if (!opts?.length) continue;
-    order.push(opts[Math.floor(Math.random() * opts.length)]);
+    const byAns = Object.fromEntries(answers.map(a => [a, all.filter(s => s.ans === a)]));
+    order = [];
+    for (let i = 0; i < rounds; i++) {
+      const opts = byAns[answers[i % answers.length]]; if (!opts?.length) continue;
+      order.push(opts[Math.floor(Math.random() * opts.length)]);
+    }
   }
-  order.sort(() => Math.random() - 0.5);
-  let i = 0, score = 0;
-  host.innerHTML = `
-    <div class="quiz-head">
-      <span class="tag">раунд <b class="mono" data-q="n">1</b> из ${order.length}</span>
-      <span class="tag">верно <b class="mono" data-q="score">0</b></span>
-    </div>
+  shuffle(order);
+  const many = order.length > 1;
+  let i = 0, score = 0, card = null;
+  host.insertAdjacentHTML('beforeend', `
+    ${many ? `<div class="quiz-head">
+      <span class="tag">запись <b data-q="n">1</b> из ${order.length}</span>
+      <span class="tag">верно <b data-q="score">0</b></span>
+    </div>` : ''}
     <div data-q="card"></div>
     <div class="opts" data-q="opts"></div>
-    <div class="reveal" data-q="reveal"></div>`;
-  const cardHost = host.querySelector('[data-q=card]');
-  const optsHost = host.querySelector('[data-q=opts]');
-  const reveal   = host.querySelector('[data-q=reveal]');
+    <div class="reveal" data-q="reveal"></div>`);
+  const $ = q => host.querySelector(`[data-q="${q}"]`);
+  const cardHost = $('card'), optsHost = $('opts'), reveal = $('reveal');
+
   function round() {
     const s = order[i];
-    host.querySelector('[data-q=n]').textContent = i + 1;
+    if (many) $('n').textContent = i + 1;
     cardHost.innerHTML = '';
-    cardHost.appendChild(signalCard(
-      { ...s, sp: '· · ·', species: '· · ·', title: '', gloss: '', by: '', marks: [], groups: [] },
-      { compact: true, eager: true }));
+    card = signalCard({ ...s, marks: [], groups: [] }, { compact: true, eager: true, masked: true });
+    cardHost.appendChild(card);
     reveal.classList.remove('show'); reveal.innerHTML = '';
     optsHost.innerHTML = answers.map(a =>
-      `<button class="opt" data-v="${a}">${cats[a].label}</button>`).join('');
+      `<button class="opt" data-v="${a}">${esc(cats[a].label)}</button>`).join('');
     optsHost.querySelectorAll('button').forEach(b => b.onclick = () => answer(b, s));
   }
   function answer(btn, s) {
     if (btn.dataset.v === s.ans) score++;
-    host.querySelector('[data-q=score]').textContent = score;
+    if (many) $('score').textContent = score;
     optsHost.querySelectorAll('button').forEach(o => {
       o.disabled = true;
       if (o.dataset.v === s.ans) o.classList.add('right');
       else if (o === btn)        o.classList.add('wrong');
     });
-    stopAll();
+    card.reveal();
     const last = i === order.length - 1;
     reveal.innerHTML = `
-      <p><b>${cats[s.ans].label}.</b> ${s.sp || s.species} — ${s.title}.</p>
-      <p class="muted" style="font-size:13.5px">Признак: <em>${s.cue || cats[s.ans].cue}</em>.</p>
-      <div class="opts"><button class="opt" data-q="next">${
-        last ? `итог ${score} из ${order.length} — ещё раз` : 'дальше'}</button></div>`;
+      <p><b>${esc(cap(cats[s.ans].label))}.</b> Признак: ${esc(s.cue || cats[s.ans].cue)}.</p>
+      ${many ? `<div class="opts"><button class="opt" data-q="next">${
+        last ? `итог ${score} из ${order.length} — ещё раз` : 'дальше'}</button></div>` : ''}`;
     reveal.classList.add('show');
-    reveal.querySelector('[data-q=next]').onclick = () => {
-      if (last) { i = 0; score = 0; order.sort(() => Math.random() - 0.5);
-                  host.querySelector('[data-q=score]').textContent = 0; }
+    const next = reveal.querySelector('[data-q="next"]');
+    if (next) next.onclick = () => {
+      stopAll();
+      if (last) { i = 0; score = 0; shuffle(order); $('score').textContent = 0; }
       else i++;
       round();
     };
@@ -382,3 +362,24 @@ export function earQuiz(host, { pool, answers, cats, rounds = 4, map = c => c })
   if (order.length) round();
 }
 
+/* ── какая из двух? ────────────────────────────────────────────
+   pickOne(host, { items, answer, label }) — две карточки без подписей,
+   под каждой кнопка; после выбора открываются обе подписи. */
+export function pickOne(host, { items, answer, label }) {
+  host.insertAdjacentHTML('beforeend',
+    `<div class="pair" data-q="cards"></div>`);
+  const wrap = host.querySelector('[data-q="cards"]');
+  const cells = shuffle([...items]).map(s => {
+    const cell = document.createElement('div');
+    const card = signalCard(s, { masked: true });
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = label;
+    cell.append(card, b); wrap.appendChild(cell);
+    return { s, card, b };
+  });
+  cells.forEach(c => c.b.onclick = () => cells.forEach(o => {
+    o.b.disabled = true; o.card.reveal();
+    if (o.s === answer) o.b.classList.add('right');
+    else if (o === c)   o.b.classList.add('wrong');
+  }));
+}

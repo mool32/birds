@@ -1,18 +1,28 @@
-/* ── Сорок слов ── спектрограмма как письмо ─────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+/* ── Введение в язык птиц ── спектрограмма как письмо ────────────── */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap');
 
 :root{
-  /* ── ночной лес: тёмная тема по умолчанию ── */
+  /* ── ночной лес: тёмная тема ── */
   --bg:#0B120E; --bg-2:#111A15; --line:#1C2A21;
   --bone:#E1E7D9; --text:#C7D0C0; --dim:#7E8C7B; --faint:#3B4A3F;
   --accent:#D9A93F; --accent-dim:#6B5220; --accent-soft:rgba(217,169,63,.16);
   --mark:rgba(225,231,217,.5); --mark-weak:rgba(225,231,217,.12);
-  --ok:#8FB07A; --sun:#E3B84C;
+  --ok:#8FB07A;
+  --spec-bg:var(--bg);                 /* фон спектрограммы = фон страницы */
   --sans:'IBM Plex Sans',system-ui,-apple-system,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
   --pad:clamp(20px,5vw,64px);
   --rule:1px solid var(--line);
   color-scheme:dark;
+}
+/* ── дневной лес: светлая тема, та же логика цвета ── */
+:root[data-theme="light"]{
+  --bg:#EEF1E7; --bg-2:#E5E9DD; --line:#D3D9C9;
+  --bone:#17201A; --text:#2B362F; --dim:#5C6A5E; --faint:#9AA596;
+  --accent:#9A6A12; --accent-dim:#D9BE85; --accent-soft:rgba(154,106,18,.13);
+  --mark:rgba(23,32,26,.42); --mark-weak:rgba(23,32,26,.12);
+  --ok:#3E7A3A;
+  color-scheme:light;
 }
 html{background:var(--bg)}
 *{box-sizing:border-box}
@@ -23,9 +33,9 @@ body{
   font-size:16px;line-height:1.65;
   -webkit-font-smoothing:antialiased;
   text-rendering:optimizeLegibility;
+  transition:background .3s,color .3s;
 }
 ::selection{background:var(--accent);color:var(--bg)}
-body{transition:background .25s,color .25s}
 
 /* ── типографика ─────────────────────────────────────────────── */
 .mono{font-family:var(--mono);font-weight:300;letter-spacing:.04em}
@@ -37,6 +47,10 @@ h1,h2,h3{font-weight:300;margin:0;letter-spacing:-.015em;line-height:1.12}
 h1{font-size:clamp(34px,7vw,76px)}
 h2{font-size:clamp(26px,4.4vw,46px)}
 h3{font-size:clamp(19px,2.4vw,25px)}
+/* заглавие сайта: вопрос, под ним подзаголовок */
+h1.title{margin:0}
+p.sub{font-size:clamp(19px,2.6vw,28px);line-height:1.3;color:var(--dim);
+  margin:.5em 0 1.6em;max-width:none;letter-spacing:-.005em}
 p{margin:0 0 1.1em;max-width:64ch;color:var(--text)}
 p.lede{font-size:clamp(17px,2.1vw,21px);line-height:1.55;color:var(--bone)}
 em{font-style:normal;color:var(--bone);border-bottom:1px solid var(--accent-dim)}
@@ -61,122 +75,108 @@ section.act:first-of-type{border-top:0}
 nav.rail{position:fixed;left:0;top:0;bottom:0;width:52px;z-index:50;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:14px;border-right:var(--rule);background:color-mix(in srgb,var(--bg) 88%,transparent);
-  backdrop-filter:blur(9px)}
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
 nav.rail a{font-family:var(--mono);font-size:11px;color:var(--faint);
   border:0;padding:5px 0;width:100%;text-align:center;transition:color .25s}
 nav.rail a:hover{color:var(--dim)}
 nav.rail a.on{color:var(--accent)}
+/* переключатель темы — последним в рейке */
+nav.rail .tgl{margin-top:14px;background:none;border:0;padding:8px;cursor:pointer;
+  color:var(--faint);display:flex;align-items:center;justify-content:center;
+  transition:color .2s}
+nav.rail .tgl:hover{color:var(--accent)}
+nav.rail .tgl svg{display:block;width:15px;height:15px}
 body{padding-left:52px}
 @media(max-width:720px){
   body{padding-left:0;padding-top:42px}
   nav.rail{top:0;left:0;right:0;bottom:auto;width:auto;height:42px;
-    flex-direction:row;justify-content:flex-start;gap:0;padding:0 8px;
+    flex-direction:row;justify-content:flex-start;gap:0;padding:0 4px 0 8px;
     border-right:0;border-bottom:var(--rule);overflow-x:auto;
     -webkit-overflow-scrolling:touch;scrollbar-width:none}
   nav.rail::-webkit-scrollbar{display:none}
   nav.rail a{width:auto;padding:12px 11px;font-size:12px;flex:none}
+  nav.rail .tgl{margin:0 0 0 auto;padding:12px 12px;flex:none}
 }
 
-/* ── карточка сигнала ────────────────────────────────────────── */
-.sig{border:var(--rule);background:var(--bg-2);margin:26px 0}
-.sig-top{display:flex;justify-content:space-between;align-items:center;
-  gap:14px;padding:11px 16px;border-bottom:var(--rule);flex-wrap:wrap}
-.sig-body{padding:0}
-.sig-foot{padding:11px 16px;border-top:var(--rule);
-  display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
-  font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.5}
-canvas.spectro{display:block;width:100%;height:190px;cursor:pointer}
+/* ── карточка сигнала: спектрограмма лежит прямо на странице ───── */
+figure.sig{margin:26px 0}
+.sig-body{position:relative;border-bottom:1px solid var(--line);transition:border-color .2s}
+.sig-body:hover{border-bottom-color:var(--faint)}
+.sig.playing .sig-body{border-bottom-color:var(--accent)}
+canvas.spectro{display:block;width:100%;height:190px;cursor:pointer;outline:0}
 canvas.spectro.tall{height:250px}
+canvas.spectro:focus-visible{box-shadow:0 0 0 1px var(--accent)}
+.sig-err{padding:34px 0;font-family:var(--mono);font-size:12px;color:var(--dim)}
 
-/* проигрывание */
-.play{display:inline-flex;align-items:center;gap:9px;cursor:pointer;
-  font-family:var(--mono);font-size:11px;letter-spacing:.15em;
-  text-transform:uppercase;color:var(--dim);border:0;background:0;
-  padding:0;transition:color .2s}
-.play:hover{color:var(--bone)}
-.play.on{color:var(--accent)}
-.play i{width:9px;height:9px;border:1px solid currentColor;
-  border-radius:50%;flex:none;display:block}
-.play.on i{background:currentColor}
+.sig-cap{padding-top:8px;font-size:13.5px;line-height:1.5}
+.sig-line{display:flex;align-items:baseline;gap:14px}
+.sig-name{color:var(--bone);font-weight:400;flex:1 1 auto;min-width:0}
+.sig-name i{color:var(--dim);font-weight:300;font-size:.93em;margin-left:.5em}
+.sig-ctl{display:flex;gap:2px;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;margin-right:-7px}
+.sig-ctl button{font-family:var(--mono);font-size:11.5px;letter-spacing:.03em;
+  color:var(--dim);background:none;border:0;border-radius:3px;padding:3px 7px;
+  cursor:pointer;transition:color .15s,background .15s}
+.sig-ctl button:hover{color:var(--bone)}
+.sig-ctl button.on{color:var(--accent);background:var(--accent-soft)}
+.sig-gloss{color:var(--dim);margin-top:1px}
+.sig-by{font-family:var(--mono);font-size:10.5px;color:var(--faint);
+  margin-top:6px;letter-spacing:.02em;line-height:1.6}
+.sig-by a{color:inherit;border-bottom:1px solid var(--line)}
+.sig-by a:hover{color:var(--dim);border-bottom-color:var(--dim)}
+.sig-hint{font-family:var(--mono);font-size:11px;color:var(--accent);margin-top:2px}
+.heard .sig-hint{display:none}
+.sig.compact canvas.spectro{height:132px}
+.sig.compact .sig-cap{font-size:13px}
 
-/* ── бейдж доказательности ───────────────────────────────────── */
-.grade{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);
-  font-size:11px;letter-spacing:.1em;color:var(--dim);cursor:help}
-.dots{display:inline-flex;gap:3px}
-.dots b{width:6px;height:6px;border-radius:50%;background:var(--faint);
-  display:block;font-size:0}
-.dots b.f{background:var(--accent)}
-.grade[data-g="D"] .dots b.f{background:var(--faint);
-  box-shadow:inset 0 0 0 1px var(--dim)}
+/* разметка нот поверх спектрограммы */
+.marks{position:absolute;inset:0;pointer-events:none}
+.mk{position:absolute;pointer-events:auto;cursor:pointer;
+  border:1px solid var(--mark);border-radius:2px;
+  transition:border-color .15s,background .15s}
+.mk:hover,.mk.on{border-color:var(--accent);background:var(--accent-soft)}
+.mk u{position:absolute;left:50%;transform:translateX(-50%);top:-17px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--dim);text-decoration:none;transition:color .15s;
+  text-shadow:0 0 5px var(--bg),0 0 5px var(--bg);white-space:nowrap}
+.mk:hover u,.mk.on u{color:var(--accent)}
+.marks.focus .mk:not(.dim){border-color:var(--accent)}
+.marks.focus .mk.dim{border-color:var(--mark-weak)}
+.marks.focus .mk.dim u{color:var(--faint)}
 
-/* ── интерактив ──────────────────────────────────────────────── */
-.ask{border:var(--rule);border-left:2px solid var(--accent);
-  background:var(--bg-2);padding:18px 20px;margin:26px 0}
-.ask h3{font-size:17px;margin-bottom:.7em}
+/* ── угадайки ────────────────────────────────────────────────── */
+.ask{border-left:2px solid var(--accent);padding:2px 0 4px clamp(14px,2.4vw,22px);
+  margin:30px 0}
+.ask > .tag{color:var(--accent);margin-bottom:6px}
+.ask h3{font-size:clamp(18px,2.1vw,21px);margin-bottom:.35em}
+.ask p.q{color:var(--text);margin-bottom:.4em}
+.ask figure.sig{margin:14px 0 4px}
 .opts{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0 0}
 button.opt{font-family:var(--mono);font-size:13px;color:var(--bone);
-  background:transparent;border:var(--rule);padding:9px 17px;cursor:pointer;
-  transition:.18s;letter-spacing:.03em}
+  background:transparent;border:var(--rule);border-radius:3px;padding:9px 17px;
+  cursor:pointer;transition:.18s;letter-spacing:.03em}
 button.opt:hover:not(:disabled){border-color:var(--dim)}
 button.opt.right{border-color:var(--ok);color:var(--ok)}
 button.opt.wrong{border-color:var(--accent-dim);color:var(--dim);
   text-decoration:line-through}
 button.opt:disabled{cursor:default}
+.ask .pair button.opt{margin-top:12px}
 .reveal{margin-top:16px;padding-top:15px;border-top:var(--rule);
   display:none;animation:fade .5s ease}
 .reveal.show{display:block}
+.reveal p{margin-bottom:.6em}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1}}
+.quiz-head{display:flex;justify-content:space-between;margin:4px 0 0}
+.quiz-head b{color:var(--bone);font-weight:400;margin-left:6px}
 
-/* ── сетка «опись» ───────────────────────────────────────────── */
-.field{display:grid;gap:3px;margin:34px 0;
-  grid-template-columns:repeat(auto-fill,minmax(11px,1fr))}
-.field i{aspect-ratio:1;background:var(--faint);opacity:.30;display:block;
-  transition:opacity .5s}
-.field i.lit{background:var(--accent);opacity:1}
-.legend{display:flex;gap:26px;flex-wrap:wrap;font-family:var(--mono);
-  font-size:11px;color:var(--dim);margin-top:8px}
-.legend span{display:flex;align-items:center;gap:8px}
-.legend u{width:9px;height:9px;display:block;text-decoration:none;
-  background:var(--faint);opacity:.4}
-.legend u.lit{background:var(--accent);opacity:1}
-
-/* ── таблица данных ──────────────────────────────────────────── */
-table{width:100%;border-collapse:collapse;font-family:var(--mono);
-  font-size:12.5px;margin:22px 0}
-th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:var(--rule);
-  vertical-align:top}
-th{color:var(--dim);font-weight:400;font-size:11px;letter-spacing:.13em;
-  text-transform:uppercase}
-td.n{text-align:right;padding-right:22px;color:var(--bone)}
-
-/* ── ритм-дорожка (коды кашалота) ────────────────────────────── */
-.coda{margin:16px 0}
-.coda-row{display:flex;align-items:center;gap:16px;margin:11px 0}
-.coda-lab{font-family:var(--mono);font-size:11px;color:var(--dim);
-  width:78px;flex:none;white-space:nowrap}
-.coda-track{position:relative;height:26px;flex:1;border-bottom:1px solid var(--line)}
-.coda-track b{position:absolute;bottom:0;width:2px;height:16px;
-  background:var(--bone);display:block;font-size:0}
-.coda-track b.hi{background:var(--accent);height:23px}
-
-/* ── танец пчелы ─────────────────────────────────────────────── */
-.bee{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,3vw,38px);
-  align-items:start;margin:26px 0}
-@media(max-width:760px){.bee{grid-template-columns:1fr}}
-.bee canvas{width:100%;aspect-ratio:1;display:block;border:var(--rule);
-  background:var(--bg-2)}
-.ctrl{margin:15px 0}
-.ctrl label{display:flex;justify-content:space-between;font-family:var(--mono);
-  font-size:11px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase;
-  margin-bottom:7px}
-.ctrl label b{color:var(--bone);font-weight:400;text-transform:none;
-  letter-spacing:0}
-input[type=range]{width:100%;-webkit-appearance:none;appearance:none;
-  height:1px;background:var(--faint);outline:0;margin:9px 0 3px}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;
-  height:13px;background:var(--accent);cursor:grab;border-radius:50%}
-input[type=range]::-moz-range-thumb{width:13px;height:13px;background:var(--accent);
-  cursor:grab;border:0;border-radius:50%}
+/* ── шаги инструкции ─────────────────────────────────────────── */
+ol.steps{list-style:none;counter-reset:s;margin:18px 0 0;padding:0;
+  max-width:56ch}
+ol.steps li{counter-increment:s;position:relative;padding-left:34px;
+  margin-bottom:11px;color:var(--text);font-size:15px;line-height:1.55}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;
+  font-family:var(--mono);font-size:11px;color:var(--accent);
+  border:1px solid var(--line);width:21px;height:21px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center}
 
 /* ── финал ───────────────────────────────────────────────────── */
 .wall{text-align:center;padding:clamp(48px,11vh,110px) 0}
@@ -191,90 +191,15 @@ footer a:hover{color:var(--bone)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
   gap:34px}
 
-/* ── разметка нот поверх спектрограммы ───────────────────────── */
-.sig-body{position:relative}
-.marks{position:absolute;inset:0;pointer-events:none}
-.mk{position:absolute;pointer-events:auto;cursor:pointer;
-  border:1px solid var(--mark);border-radius:2px;
-  transition:border-color .15s,background .15s}
-.mk:hover,.mk.on{border-color:var(--accent);background:var(--accent-soft)}
-.mk u{position:absolute;left:50%;transform:translateX(-50%);top:-17px;
-  font-family:var(--mono);font-size:11px;letter-spacing:.06em;
-  color:var(--dim);text-decoration:none;transition:color .15s;
-  text-shadow:0 0 5px var(--bg),0 0 5px var(--bg)}
-.mk:hover u,.mk.on u{color:var(--accent)}
-.marks.focus .mk:not(.dim){border-color:var(--accent)}
-.marks.focus .mk.dim{border-color:var(--mark-weak)}
-.marks.focus .mk.dim u{color:var(--faint)}
-
-/* кнопки «сыграть только эти знаки» */
-.picks{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button.pick{font-family:var(--mono);font-size:11px;letter-spacing:.09em;
-  color:var(--dim);background:0;border:1px solid var(--line);
-  padding:5px 11px;cursor:pointer;transition:.16s}
-button.pick:hover{color:var(--bone);border-color:var(--dim)}
-button.pick.on{color:var(--accent);border-color:var(--accent)}
-button.pick i{font-style:normal;color:var(--faint);margin-left:7px}
-button.pick:hover i,button.pick.on i{color:inherit;opacity:.7}
-.hint{font-family:var(--mono);font-size:12px;color:var(--dim);
-  margin:14px 0 0;line-height:1.65;padding-left:13px;
-  border-left:1px solid var(--line)}
-
-/* ── звери в шапках актов ────────────────────────────────────── */
-.beast-wrap{display:block;line-height:0}
-.beast{width:100%;height:auto;display:block;overflow:visible}
-
-.act-beast{flex:none;width:clamp(96px,15vw,190px);color:var(--faint);opacity:.7;
-  align-self:center;transition:color .6s}
-section.act:hover .act-beast{opacity:1}
-@media(max-width:640px){.act-beast{width:88px}}
-
-/* ── шаги инструкции ─────────────────────────────────────────── */
-ol.steps{list-style:none;counter-reset:s;margin:18px 0 0;padding:0;
-  max-width:56ch}
-ol.steps li{counter-increment:s;position:relative;padding-left:34px;
-  margin-bottom:11px;color:var(--text);font-size:15px;line-height:1.55}
-ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;
-  font-family:var(--mono);font-size:11px;color:var(--accent);
-  border:1px solid var(--line);width:21px;height:21px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center}
-
-/* ── двор: компактные карточки и категории ───────────────────── */
-.sig.compact canvas.spectro{height:132px}
-.sig.compact .sig-foot{padding:8px 14px;font-size:10.5px}
-.sig.compact .sig-top{padding:8px 14px}
-.yard-cat{margin:clamp(40px,7vh,64px) 0 0;padding-top:26px;border-top:var(--rule)}
-.yard-cat h3{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-.yard-cat h3 .tag{font-size:10.5px}
-.yard-cat .rule{font-family:var(--mono);font-size:12px;color:var(--accent);
-  margin:6px 0 14px;letter-spacing:.02em}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:820px){.pair{grid-template-columns:1fr}}
-.pair .sig{margin:8px 0}
-.quiz-head{display:flex;justify-content:space-between;margin-bottom:12px}
-.quiz-head b{color:var(--bone);font-weight:400;margin-left:6px}
-button.pick.slow{margin-left:auto;color:var(--faint);border-style:dashed}
-button.pick.slow:hover{color:var(--dim)}
-button.pick.slow.on{color:var(--accent);border-color:var(--accent);border-style:solid}
-
-
 /* ── телефон ─────────────────────────────────────────────────── */
 @media(max-width:600px){
-  .sig-top{padding:9px 12px;gap:8px}
-  .sig-top .grade{display:none}
-  .picks{width:100%;gap:6px}
-  button.pick{padding:5px 9px;font-size:10.5px}
-  button.pick i{display:none}
-  button.pick.slow{margin-left:auto}
-  .slow-word{display:none}
   canvas.spectro{height:150px}
   canvas.spectro.tall{height:190px}
-  .sig-foot{padding:9px 12px;font-size:10.5px;flex-direction:column;gap:4px}
-  .sig-foot span{text-align:left!important}
-  .act-beast{width:64px;align-self:flex-start}
+  .sig-cap{font-size:13px}
+  .sig-ctl button{padding:6px 9px;font-size:12px}
+  .sig-ctl{margin-right:-9px}
   .act-num{font-size:34px}
   section.act{padding:48px 0}
   .mk u{font-size:10px;top:-15px}
-  .ask{padding:14px 14px}
-  button.opt{padding:9px 13px;font-size:12.5px}
+  button.opt{padding:10px 14px;font-size:12.5px}
 }

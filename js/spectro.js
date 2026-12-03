@@ -68,14 +68,34 @@ function pct(cols, ...ps) {
 }
 
 /* Палитры. Тёмная тема: фон → пепел → кость; светлая: фон → чернила.
-   «Тёплая» палитра красит уже прочитанное — свет, прошедший по строке. */
+   «Тёплая» палитра красит уже прочитанное — свет, прошедший по строке.
+   Первая ступень — цвет фона страницы (CSS-переменная --spec-bg),
+   поэтому спектрограмма лежит прямо на странице, без рамки. */
 const PAL = {
   dark: {
-    cold: [[11,18,14],[30,36,30],[92,100,86],[176,184,166],[225,231,217]],
-    hot:  [[11,18,14],[48,36,14],[150,104,30],[212,164,62],[240,214,150]],
+    bg:   [11,18,14],
+    cold: [[30,36,30],[92,100,86],[176,184,166],[225,231,217]],
+    hot:  [[48,36,14],[150,104,30],[212,164,62],[240,214,150]],
     head: '#D9A93F'
   },
+  light: {
+    bg:   [238,241,231],
+    cold: [[214,220,207],[150,160,145],[70,82,72],[18,26,21]],
+    hot:  [[236,214,168],[205,156,66],[150,100,22],[92,58,8]],
+    head: '#9A6A12'
+  },
 };
+function cssColor(el) {
+  const v = getComputedStyle(el).getPropertyValue('--spec-bg').trim();
+  let m = v.match(/^#([0-9a-f]{6})$/i);
+  if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+  m = v.match(/^#([0-9a-f]{3})$/i);
+  if (m) return [...m[1]].map(c => parseInt(c + c, 16));
+  m = v.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+  return m ? [+m[1], +m[2], +m[3]] : null;
+}
+export const theme = () =>
+  document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 function ramp(stops, t) {
   if (!Number.isFinite(t)) t = 0;          // тишина или нулевой размах
   const s = Math.max(0, Math.min(0.9999, t)) * (stops.length - 1);
@@ -109,7 +129,8 @@ function paint(spec, w, h, stops, lo, hi) {
 /* Рисует спектрограмму в canvas. Возвращает функцию сдвига «прочитанного»
    или null, если у канваса ещё нет размера — тогда вызывающий подождёт. */
 export function render(canvas, spec, plo = 0.82) {
-  const P = PAL.dark;
+  const P = PAL[theme()];
+  const bg = cssColor(canvas) || P.bg;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.round(canvas.clientWidth * dpr);
   const h = Math.round(canvas.clientHeight * dpr);
@@ -117,8 +138,8 @@ export function render(canvas, spec, plo = 0.82) {
   canvas.width = w; canvas.height = h;
   let [lo, hi] = pct(spec.cols, plo, 0.997);
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi - lo < 1e-6) { lo = -120; hi = -20; }
-  const cold = paint(spec, w, h, P.cold, lo, hi);
-  const hot  = paint(spec, w, h, P.hot, lo, hi);
+  const cold = paint(spec, w, h, [bg, ...P.cold], lo, hi);
+  const hot  = paint(spec, w, h, [bg, ...P.hot], lo, hi);
   const ctx = canvas.getContext('2d');
   return function draw(progress = 0) {
     ctx.clearRect(0, 0, w, h);
