@@ -51,7 +51,7 @@ export const B = {
     by:"British Library Sound Archive · W1CDR0001497 · CC BY-SA 4.0" },
   "c1-thrush-song": { file:'audio/c1-thrush-song.mp3', fmin:800, fmax:8000,
     sp:"Turdus philomelos · певчий дрозд", title:"песня с повтором",
-    gloss:"каждую фразу повторяет два-пять раз, потом берёт новую", cat:'song', cue:"фраза × 3, новая фраза × 3",
+    gloss:"каждую фразу повторяет два-пять раз, потом берёт новую. Поэт Браунинг заметил это ещё в 1845-м: «sings each song twice over»", cat:'song', cue:"фраза × 3, новая фраза × 3",
     by:"Amada44 · Commons · CC BY-SA 3.0" },
   "c1-coaltit-song": { file:'audio/c1-coaltit-song.mp3', fmin:2000, fmax:9500,
     sp:"Periparus ater · московка", title:"песня с переключением",
